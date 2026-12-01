@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Noël – Les mots</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Verdana,Arial,sans-serif;background:#1f2a24;color:#fff}
+header{text-align:center;padding:16px}
+h1{color:#ff5a4d;margin:0;font-size:2rem}
+nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:8px}
+nav button{padding:10px 16px;border:0;border-radius:20px;background:#2e7d4f;color:#fff;font-size:1rem;cursor:pointer}
+nav button.active{background:#d93a2f}
+main{max-width:900px;margin:auto;padding:12px}
+.card{background:#fff;color:#222;border-radius:16px;padding:20px;margin-bottom:12px}
+.score{text-align:center;margin:8px;font-size:1.1rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.tile{background:#fff;color:#222;border-radius:14px;text-align:center;padding:12px;cursor:pointer;border:3px solid transparent;font-size:1rem;min-height:110px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;user-select:none}
+.tile .e{font-size:3rem}
+.tile:hover{border-color:#2e7d4f}
+.tile.sel{border-color:#e6a100;background:#fff6d6}
+.tile.ok{background:#c8f0cf;border-color:#2e9d4f;pointer-events:none}
+.tile.bad{background:#ffd0cc;border-color:#d93a2f}
+.big{font-size:5rem;text-align:center}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.opts button,.btn{padding:14px;border:0;border-radius:12px;background:#2e7d4f;color:#fff;font-size:1.05rem;cursor:pointer}
+.opts button:hover,.btn:hover{background:#25643f}
+.opts button.ok{background:#2e9d4f}.opts button.bad{background:#d93a2f}
+input[type=text]{width:100%;padding:12px;font-size:1.1rem;border-radius:10px;border:2px solid #999;margin-top:10px}
+.msg{min-height:1.6em;margin-top:10px;font-weight:bold;text-align:center;color:#222}
+.flip{perspective:800px;height:200px;cursor:pointer}
+.flipin{position:relative;width:100%;height:100%;transition:transform .5s;transform-style:preserve-3d}
+.flip.f .flipin{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:16px;background:#fff;color:#222;font-size:1.6rem}
+.back{transform:rotateY(180deg);background:#fff6d6}
+.center{text-align:center}
+.small{font-size:.9rem;color:#555}
+</style>
+</head>
+<body>
+<header><h1>🎄 les mots de Noël</h1><div>Vocabulaire – classe 9</div></header>
+<nav id="nav"></nav>
+<div class="score" id="score">⭐ Punkte: 0</div>
+<main id="main"></main>
+
+<script>
+const W=[
+{fr:"le bonhomme de neige",de:"der Schneemann",e:"⛄",a:"le"},
+{fr:"le sapin",de:"der Tannenbaum",e:"🎄",a:"le"},
+{fr:"le traîneau",de:"der Schlitten",e:"🛷",a:"le"},
+{fr:"le Père Noël",de:"der Weihnachtsmann",e:"🎅",a:"le"},
+{fr:"la boule",de:"die Christbaumkugel",e:"🔴",a:"la"},
+{fr:"l'étoile",de:"der Stern",e:"⭐",a:"l'"},
+{fr:"les cadeaux",de:"die Geschenke",e:"🎁",a:"les"},
+{fr:"les lutins",de:"die Wichtel",e:"🧝",a:"les"},
+{fr:"les rennes",de:"die Rentiere",e:"🦌",a:"les"}
+];
+let score=0;
+const $=s=>document.querySelector(s);
+const shuffle=a=>[...a].sort(()=>Math.random()-.5);
+function addScore(n){score+=n;$("#score").textContent="⭐ Punkte: "+score}
+const modes={
+ "Karteikarten":cards,
+ "Memory":memory,
+ "Zuordnen":match,
+ "Quiz":quiz,
+ "Schreiben":write,
+ "Artikel":article
+};
+const nav=$("#nav");
+Object.keys(modes).forEach(k=>{const b=document.createElement("button");b.textContent=k;b.onclick=()=>start(k);nav.appendChild(b)});
+function start(k){[...nav.children].forEach(b=>b.classList.toggle("active",b.textContent==k));modes[k]()}
+const norm=s=>s.toLowerCase().trim().replace(/[’`´]/g,"'").replace(/\s+/g," ");
+
+function cards(){
+ let i=0,list=shuffle(W);
+ const m=$("#main");
+ function show(){
+  const w=list[i];
+  m.innerHTML=`<div class="card center"><p class="small">Karte ${i+1} von ${list.length} – klicke zum Umdrehen</p>
+  <div class="flip" id="fl"><div class="flipin"><div class="face"><div class="big">${w.e}</div></div>
+  <div class="face back"><b>${w.fr}</b><span class="small">${w.de}</span></div></div></div>
+  <p><button class="btn" id="nx">Nächste Karte ➜</button></p></div>`;
+  $("#fl").onclick=()=>$("#fl").classList.toggle("f");
+  $("#nx").onclick=()=>{i=(i+1)%list.length;show()};
+ }
+ show();
+}
+
+function memory(){
+ const m=$("#main");
+ let deck=shuffle(W.flatMap(w=>[{id:w.fr,t:w.e,k:"p"},{id:w.fr,t:w.fr,k:"w"}]));
+ let open=[],done=0,moves=0;
+ m.innerHTML=`<div class="card center">Finde Bild und passendes Wort! Züge: <span id="mv">0</span></div><div class="grid" id="g"></div>`;
+ const g=$("#g");
+ deck.forEach(c=>{
+  const d=document.createElement("div");d.className="tile";d.innerHTML='<span class="e">❓</span>';
+  d.onclick=()=>{
+   if(open.length==2||d.classList.contains("ok")||open.includes(d))return;
+   d.innerHTML=c.k=="p"?`<span class="e">${c.t}</span>`:`<b>${c.t}</b>`;d.classList.add("sel");open.push(d);d.c=c;
+   if(open.length==2){
+    moves++;$("#mv").textContent=moves;
+    const [a,b]=open;
+    if(a.c.id==b.c.id&&a.c.k!=b.c.k){a.className=b.className="tile ok";open=[];addScore(10);done++;
+     if(done==W.length)m.insertAdjacentHTML("afterbegin",`<div class="card center">🎉 Bravo! Geschafft in ${moves} Zügen!</div>`)}
+    else setTimeout(()=>{[a,b].forEach(x=>{x.className="tile";x.innerHTML='<span class="e">❓</span>'});open=[]},900);
+   }
+  };
+  g.appendChild(d);
+ });
+}
+
+function match(){
+ const m=$("#main");
+ m.innerHTML=`<div class="card center">Klicke ein Bild und dann das passende französische Wort.</div><div class="grid" id="p"></div><br><div class="grid" id="q"></div><div class="msg" id="ms" style="color:#fff"></div>`;
+ let sel=null,left=W.length;
+ shuffle(W).forEach(w=>{const d=document.createElement("div");d.className="tile";d.innerHTML=`<span class="e">${w.e}</span>`;d.onclick=()=>{if(sel)sel.classList.remove("sel");sel=d;d.w=w;d.classList.add("sel")};d.w=w;$("#p").appendChild(d)});
+ shuffle(W).forEach(w=>{const d=document.createElement("div");d.className="tile";d.innerHTML=`<b>${w.fr}</b>`;d.onclick=()=>{
+  if(!sel)return;
+  if(sel.w==w){sel.className="tile ok";d.className="tile ok";sel=null;addScore(10);if(--left==0)$("#ms").textContent="🎉 Très bien !"}
+  else{d.classList.add("bad");addScore(-1);setTimeout(()=>d.classList.remove("bad"),600)}
+ };$("#q").appendChild(d)});
+}
+
+function quiz(){
+ const m=$("#main");let list=shuffle(W),i=0,right=0;
+ function show(){
+  if(i>=list.length){m.innerHTML=`<div class="card center"><h2>Fertig! ${right} von ${list.length} richtig.</h2><button class="btn" onclick="start('Quiz')">Nochmal</button></div>`;return}
+  const w=list[i],type=Math.random()<.5;
+  const opts=shuffle([w,...shuffle(W.filter(x=>x!=w)).slice(0,3)]);
+  m.innerHTML=`<div class="card center"><p class="small">Frage ${i+1}/${list.length}</p>
+  ${type?`<div class="big">${w.e}</div><p>Wie heißt das auf Französisch?</p>`:`<h2>${w.de}</h2><p>Wie heißt das auf Französisch?</p>`}
+  <div class="opts" id="o"></div></div>`;
+  opts.forEach(o=>{const b=document.createElement("button");b.textContent=o.fr;b.onclick=()=>{
+   [...$("#o").children].forEach(x=>{x.disabled=true;if(x.textContent==w.fr)x.classList.add("ok")});
+   if(o==w){right++;addScore(10)}else b.classList.add("bad");
+   setTimeout(()=>{i++;show()},1100)};$("#o").appendChild(b)});
+ }
+ show();
+}
+
+function write(){
+ const m=$("#main");let list=shuffle(W),i=0;
+ function show(){
+  if(i>=list.length){m.innerHTML=`<div class="card center"><h2>🎉 Alle Wörter geschrieben!</h2><button class="btn" onclick="start('Schreiben')">Nochmal</button></div>`;return}
+  const w=list[i];
+  m.innerHTML=`<div class="card center"><div class="big">${w.e}</div><p>${w.de} – schreibe das Wort <b>mit Artikel</b>:</p>
+  <p class="small">Sonderzeichen: <button class="btn" style="padding:4px 10px" data-c="é">é</button> <button class="btn" style="padding:4px 10px" data-c="è">è</button> <button class="btn" style="padding:4px 10px" data-c="ê">ê</button> <button class="btn" style="padding:4px 10px" data-c="î">î</button> <button class="btn" style="padding:4px 10px" data-c="ë">ë</button> <button class="btn" style="padding:4px 10px" data-c="'">'</button></p>
+  <input type="text" id="in" autocomplete="off" autofocus>
+  <p><button class="btn" id="ck">Prüfen</button> <button class="btn" id="hint" style="background:#e6a100">Tipp</button></p><div class="msg" id="ms"></div></div>`;
+  const inp=$("#in");
+  document.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{inp.value+=b.dataset.c;inp.focus()});
+  $("#hint").onclick=()=>{$("#ms").textContent="Anfang: "+w.fr.slice(0,3)+"…  ("+w.fr.length+" Zeichen)"};
+  const check=()=>{
+   if(norm(inp.value)==norm(w.fr)){$("#ms").textContent="✅ Correct !";addScore(15);setTimeout(()=>{i++;show()},900)}
+   else $("#ms").textContent="❌ Noch nicht ganz – achte auf Artikel und Akzente!";
+  };
+  $("#ck").onclick=check;inp.onkeydown=e=>{if(e.key=="Enter")check()};
+ }
+ show();
+}
+
+function article(){
+ const m=$("#main");let list=shuffle(W),i=0;
+ function show(){
+  if(i>=list.length){m.innerHTML=`<div class="card center"><h2>🎉 Super!</h2><button class="btn" onclick="start('Artikel')">Nochmal</button></div>`;return}
+  const w=list[i],noun=w.fr.replace(/^(le |la |les |l')/,"");
+  m.innerHTML=`<div class="card center"><div class="big">${w.e}</div><h2>… ${noun}</h2><p>Welcher Artikel passt?</p>
+  <div class="opts" id="o"></div></div>`;
+  ["le","la","l'","les"].forEach(a=>{const b=document.createElement("button");b.textContent=a;b.onclick=()=>{
+   [...$("#o").children].forEach(x=>{x.disabled=true;if(x.textContent==w.a)x.classList.add("ok")});
+   if(a==w.a)addScore(10);else b.classList.add("bad");
+   setTimeout(()=>{i++;show()},1000)};$("#o").appendChild(b)});
+ }
+ show();
+}
+start("Karteikarten");
+</script>
+
+</body></html>
